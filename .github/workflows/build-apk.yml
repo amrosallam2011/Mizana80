@@ -5,6 +5,10 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+# Needed so the APK can be attached to a GitHub Release.
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -100,7 +104,7 @@ jobs:
         run: flutter pub get
 
       # Added: lists every Dart problem with file and line. It never fails the
-      # build; the full report is also attached to the run as "analyze-report".
+      # build; the same text is also printed in this step's log.
       - name: Analyze Dart code
         continue-on-error: true
         run: |
@@ -109,12 +113,15 @@ jobs:
           echo "=================== ERRORS ONLY ==================="
           grep -E "^\s*error" analyze.txt || echo "No errors found."
 
+      # Optional extras: a full storage quota must never fail the run.
       - name: Upload analysis report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: analyze-report
           path: analyze.txt
+          retention-days: 1
           if-no-files-found: ignore
 
       # Added: the Supabase settings come from repository secrets (empty if unset;
@@ -128,8 +135,20 @@ jobs:
           --dart-define=SUPABASE_URL="$SUPABASE_URL"
           --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
+      # Added: Release assets do not count toward the Actions artifact quota.
+      - name: Publish APK as a GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          prerelease: true
+          body: Test build from commit ${{ github.sha }}. Signed with the Flutter debug key.
+          files: build/app/outputs/flutter-apk/app-release.apk
+
       - name: Upload APK Artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 1
