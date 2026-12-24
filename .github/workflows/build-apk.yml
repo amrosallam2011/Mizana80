@@ -5,7 +5,8 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# Needed so the APK can be attached to a GitHub Release.
+# Needed so the APK can be attached to a GitHub Release and diagnostics can be
+# pushed to the ci-reports branch.
 permissions:
   contents: write
 
@@ -103,26 +104,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # Added: lists every Dart problem with file and line. It never fails the
-      # build; the same text is also printed in this step's log.
+      # Added: lists every Dart problem in lib/ with file and line. It never
+      # fails the build; the text is also saved to analyze.txt.
       - name: Analyze Dart code
         continue-on-error: true
         run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt || true
+          flutter analyze lib --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt || true
           echo ""
           echo "=================== ERRORS ONLY ==================="
           grep -E "^\s*error" analyze.txt || echo "No errors found."
-
-      # Optional extras: a full storage quota must never fail the run.
-      - name: Upload analysis report
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: analyze-report
-          path: analyze.txt
-          retention-days: 1
-          if-no-files-found: ignore
 
       # Added: the Supabase settings come from repository secrets (empty if unset;
       # the build still succeeds but the app cannot connect until they are added).
@@ -130,10 +120,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: >
-          flutter build apk --release
-          --dart-define=SUPABASE_URL="$SUPABASE_URL"
-          --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+        run: |
+          set -o pipefail
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" 2>&1 | tee build.txt
 
       # Added: Release assets do not count toward the Actions artifact quota.
       - name: Publish APK as a GitHub Release
@@ -152,3 +143,23 @@ jobs:
           name: release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 1
+
+      # Added: saves the analysis and the end of the build log to the ci-reports
+      # branch so they can be read without opening the run. Runs even when the
+      # build fails. It wipes the working tree, so it must stay the last step.
+      - name: Publish diagnostics to the ci-reports branch
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/report
+          cp analyze.txt /tmp/report/analyze.txt 2>/dev/null || echo "no analyze output" > /tmp/report/analyze.txt
+          tail -n 400 build.txt > /tmp/report/build-tail.txt 2>/dev/null || echo "no build output" > /tmp/report/build-tail.txt
+          echo "commit ${{ github.sha }}; $(flutter --version | head -n 1)" > /tmp/report/info.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan ci-reports
+          git rm -rf --quiet . || true
+          cp /tmp/report/*.txt .
+          git add ./*.txt
+          git commit --quiet -m "Diagnostics for ${{ github.sha }}"
+          git push --force origin ci-reports
