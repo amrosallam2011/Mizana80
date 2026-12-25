@@ -99,6 +99,32 @@ jobs:
               path.write_text(path.read_text().replace('FlutterActivity', 'FlutterFragmentActivity'))
               found = True
           assert found, 'MainActivity.kt not found'
+
+          # 4. Android's own lint-vital check crashes inside plugin modules with this
+          #    toolchain ("lintVitalAnalyzeRelease ... NoSuchMethodError"). It is a
+          #    tooling bug, not an app problem, so that check is switched off.
+          root_kts = pathlib.Path('android/build.gradle.kts')
+          root_groovy = pathlib.Path('android/build.gradle')
+          if root_kts.exists():
+              root_kts.write_text(root_kts.read_text() + (
+                  '\nsubprojects {\n'
+                  '    tasks.configureEach {\n'
+                  '        if (name.startsWith("lintVital")) {\n'
+                  '            enabled = false\n'
+                  '        }\n'
+                  '    }\n'
+                  '}\n'))
+          elif root_groovy.exists():
+              root_groovy.write_text(root_groovy.read_text() + (
+                  "\nsubprojects {\n"
+                  "    tasks.configureEach { task ->\n"
+                  "        if (task.name.startsWith('lintVital')) {\n"
+                  "            task.enabled = false\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"))
+          else:
+              raise SystemExit('No android/build.gradle(.kts) found')
           PY
 
       - name: Install dependencies
@@ -153,7 +179,8 @@ jobs:
         run: |
           mkdir -p /tmp/report
           cp analyze.txt /tmp/report/analyze.txt 2>/dev/null || echo "no analyze output" > /tmp/report/analyze.txt
-          tail -n 400 build.txt > /tmp/report/build-tail.txt 2>/dev/null || echo "no build output" > /tmp/report/build-tail.txt
+          grep -nE "Error|error:|FAILURE|BUILD|Execution failed|What went wrong|Built " build.txt 2>/dev/null | cut -c1-300 | head -60 > /tmp/report/build-errors.txt || true
+          tail -n 40 build.txt 2>/dev/null | cut -c1-300 > /tmp/report/build-tail.txt || echo "no build output" > /tmp/report/build-tail.txt
           echo "commit ${{ github.sha }}; $(flutter --version | head -n 1)" > /tmp/report/info.txt
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
