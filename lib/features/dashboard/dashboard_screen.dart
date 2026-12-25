@@ -550,14 +550,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(g['name']),
-                                    text('${money(byId[g['account_id']]['balance'])} / ${money(g['target'])}'),
+                                    text('${money(byId[g['account_id']]!['balance'])} / ${money(g['target'])}'),
                                   ]),
                               const SizedBox(height: 4),
                               LinearProgressIndicator(
                                 semanticsLabel: g['name'],
                                 semanticsValue:
-                                    '${(byId[g['account_id']]['balance'] as int) * 100 ~/ (g['target'] as int)}%',
-                                value: ((byId[g['account_id']]['balance'] as int) /
+                                    '${(byId[g['account_id']]!['balance'] as int) * 100 ~/ (g['target'] as int)}%',
+                                value: ((byId[g['account_id']]!['balance'] as int) /
                                         (g['target'] as int))
                                     .clamp(0.0, 1.0)
                                     .toDouble(),
