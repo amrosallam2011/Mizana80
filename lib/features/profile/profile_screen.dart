@@ -66,7 +66,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     () async {
       final p = await AppLock.enabled, b = await AppLock.biometric;
-      if (mounted) setState(() => (_pin, _bio) = (p, b));
+      if (mounted) {
+        setState(() {
+          _pin = p;
+          _bio = b;
+        });
+      }
     }();
   }
 
@@ -133,7 +138,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _togglePin(bool on) async {
     if (!on) {
       await AppLock.clear();
-      return setState(() => (_pin, _bio) = (false, false));
+      return setState(() {
+        _pin = false;
+        _bio = false;
+      });
     }
     final pin = await _askPin();
     if (pin == null) return _say('pinHint');
