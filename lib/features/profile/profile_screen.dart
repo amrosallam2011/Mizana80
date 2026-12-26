@@ -390,33 +390,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 MaterialPageRoute(builder: (_) => const RecurringScreen())),
           ),
           ListTile(
-            leading: const Icon(Icons.devices),
-            title: Text(context.tr('others')),
-            onTap: () => _guard(
-                () => _auth.signOut(scope: SignOutScope.others), 'done'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.phonelink_erase),
-            title: Text(context.tr('signOutAll')),
-            onTap: () async {
-              try {
-                await _auth.signOut(scope: SignOutScope.global);
-              } catch (_) {
-                if (mounted) _say('failed');
-                return;
-              }
-              if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: Text(context.tr('signOut')),
-            onTap: () async {
-              await _auth.signOut();
-              if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-            },
-          ),
-          ListTile(
             leading: Icon(Icons.delete_forever,
                 color: Theme.of(context).colorScheme.error),
             title: Text(context.tr('deleteAcc'),
