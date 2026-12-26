@@ -6,8 +6,8 @@ import 'core/app_lock.dart';
 import 'core/reminders.dart';
 import 'core/strings.dart';
 import 'core/theme_settings.dart';
-import 'features/auth/auth_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/start/start_screen.dart';
 
 const appName = String.fromEnvironment('APP_NAME', defaultValue: 'MIZAN');
 const navy = Color(0xFF0B1F3A);
@@ -60,13 +60,10 @@ class MizanApp extends StatelessWidget {
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: StreamBuilder<AuthState>(
             stream: Supabase.instance.client.auth.onAuthStateChange,
-            builder: (_, snap) {
-              if (snap.data?.event == AuthChangeEvent.passwordRecovery) {
-                return const AuthScreen(recovery: true);
-              }
+            builder: (_, __) {
               final session = Supabase.instance.client.auth.currentSession;
               return session == null
-                  ? const AuthScreen()
+                  ? const StartScreen()
                   : LockGate(
                       key: ValueKey(session.user.id),
                       child: const DashboardScreen());

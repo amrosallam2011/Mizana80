@@ -172,10 +172,30 @@ class _LockScreenState extends State<_LockScreen> {
               FilledButton(onPressed: _submit, child: Text(context.tr('unlock'))),
               TextButton(
                 onPressed: () async {
+                  final ar = context.isArabic;
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      content: Text(ar
+                          ? '\u0633\u062a\u0628\u062f\u0623 \u0628\u062d\u0633\u0627\u0628 \u062c\u062f\u064a\u062f \u0641\u0627\u0631\u063a \u0648\u0644\u0646 \u062a\u062a\u0645\u0643\u0646 \u0645\u0646 \u0627\u0644\u0648\u0635\u0648\u0644 \u0625\u0644\u0649 \u0628\u064a\u0627\u0646\u0627\u062a\u0643 \u0627\u0644\u062d\u0627\u0644\u064a\u0629.'
+                          : 'You will start with a new, empty account and lose access to your current data.'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(c, false),
+                            child: Text(c.tr('cancel'))),
+                        FilledButton(
+                            onPressed: () => Navigator.pop(c, true),
+                            child: Text(ar ? '\u0627\u0644\u0628\u062f\u0621 \u0645\u0646 \u062c\u062f\u064a\u062f' : 'Start over')),
+                      ],
+                    ),
+                  );
+                  if (ok != true) return;
                   await AppLock.clear();
                   await Supabase.instance.client.auth.signOut();
                 },
-                child: Text(context.tr('forgotPin')),
+                child: Text(context.isArabic
+                    ? '\u0646\u0633\u064a\u062a \u0627\u0644\u0631\u0645\u0632\u061f \u0627\u0644\u0628\u062f\u0621 \u0645\u0646 \u062c\u062f\u064a\u062f'
+                    : 'Forgot PIN? Start over'),
               ),
             ]),
           ),
